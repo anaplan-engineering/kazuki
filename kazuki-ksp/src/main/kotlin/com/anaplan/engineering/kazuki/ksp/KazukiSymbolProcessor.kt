@@ -7,11 +7,14 @@ import com.anaplan.engineering.kazuki.ksp.KazukiSymbolProcessor.KazukiLogger
 import com.anaplan.engineering.kazuki.ksp.type.PrimitiveTypeProcessor
 import com.anaplan.engineering.kazuki.ksp.type.TypeGenerationContext
 import com.google.devtools.ksp.KspExperimental
+import com.google.devtools.ksp.getVisibility
 import com.google.devtools.ksp.processing.*
+import com.google.devtools.ksp.symbol.ClassKind
 import com.google.devtools.ksp.symbol.KSAnnotated
 import com.google.devtools.ksp.symbol.KSClassDeclaration
 import com.google.devtools.ksp.symbol.KSFunctionDeclaration
 import com.google.devtools.ksp.symbol.KSNode
+import com.google.devtools.ksp.symbol.Visibility
 import com.google.devtools.ksp.validate
 import kotlin.reflect.KClass
 
@@ -22,8 +25,8 @@ class KazukiSymbolProcessor(private val environment: SymbolProcessorEnvironment)
     private val processingState = KazukiProcessingState(environment)
 
     override fun process(resolver: Resolver): List<KSAnnotated> {
-        val allModules = getAnnotatedClassesByValidity(resolver, Module::class)
-        val allAbstractions = getAnnotatedClassesByValidity(resolver, Abstraction::class)
+        val allModules = getAnnotatedClassesByValidity(resolver, Module::class) { it.canGenerateModule() }
+        val allAbstractions = getAnnotatedClassesByValidity(resolver, Abstraction::class) { it.validate() }
 
         val typeGenerationContext = TypeGenerationContext(processingState, resolver)
         val primitiveTypeProcessor = PrimitiveTypeProcessor(typeGenerationContext, environment.codeGenerator)
@@ -57,9 +60,29 @@ class KazukiSymbolProcessor(private val environment: SymbolProcessorEnvironment)
 
     private fun getAnnotatedClassesByValidity(
         resolver: Resolver,
-        klass: KClass<*>
+        klass: KClass<*>,
+        isValid: (KSClassDeclaration) -> Boolean
     ): Map<Boolean, List<KSClassDeclaration>> = resolver.getSymbolsWithAnnotation(klass.qualifiedName.orEmpty())
-        .filterIsInstance<KSClassDeclaration>().groupBy { it.validate() }
+        .filterIsInstance<KSClassDeclaration>().groupBy(isValid)
+
+    private fun KSClassDeclaration.canGenerateModule(): Boolean =
+        if (classKind == ClassKind.OBJECT) {
+            // Matches how ModuleProcessor.processModuleObject() handles type declarations in module objects
+            declarations
+                .filterIsInstance<KSClassDeclaration>()
+                .filter { it.getVisibility() == Visibility.PUBLIC }
+                .all { it.hasValidModuleInputs() }
+        } else {
+            hasValidModuleInputs()
+        }
+
+    private fun KSClassDeclaration.hasValidModuleInputs(): Boolean =
+        validate { parent, node ->
+            // The validation of nested declarations is stricter in KSP 2 than in KSP 1.
+            // Inner classes can reference a module's own generated functions,
+            // so only validate declarations that Kazuki needs to actually generate the module.
+            !(parent == this && node is KSClassDeclaration)
+        }
 
     class KazukiLogger(private val environment: SymbolProcessorEnvironment): KSPLogger by environment.logger {
 
