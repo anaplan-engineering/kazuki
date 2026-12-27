@@ -183,6 +183,11 @@ internal fun TypeSpec.Builder.addRecordType(
                         )
                         addStatement("$failedClausesValName.isEmpty()")
                         endControlFlow()
+                        /*
+                         * The candidate has passed every clause, so return it. Constructing a new record with the
+                         * invariant enforced would only check every clause again.
+                         */
+                        addStatement("return $candidateValName")
                     }
                     endControlFlow()
                     addStatement("return %N(${params.joinToString(", ")}, $enforceInvariantParamName)", implClassName)
@@ -664,11 +669,15 @@ internal fun TypeSpec.Builder.addRecordType(
                     *allTupleComponents.map { it.name }.toTypedArray()
                 )
                 addStatement("require(${candidateValName}·is·%T)", _Constructable::class.asTypeName())
+                /*
+                 * A valid candidate is returned as it is. Constructing it again with the invariant enforced would
+                 * check every clause twice more.
+                 *
+                 * Fixed components are not parameters of conditionalTransform, so the candidate always keeps this
+                 * record's fixed values and needs no check of them.
+                 */
                 beginControlFlow("if ($candidateValName.$validityFunctionName())")
-                addStatement(
-                    "return $onSuccessParamName($constructableValName.$constructFunctionName(${allTupleComponents.joinToString { "%N" }}, true))",
-                    *allTupleComponents.map { it.name }.toTypedArray()
-                )
+                addStatement("return $onSuccessParamName($candidateValName)")
                 nextControlFlow("else")
                 addStatement("return $onFailureParamName(this)")
                 endControlFlow()
