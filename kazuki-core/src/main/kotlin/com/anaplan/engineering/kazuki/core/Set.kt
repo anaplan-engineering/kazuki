@@ -13,7 +13,7 @@ interface Set1<out T> : Set<T> {
 
 fun <T> mk_Set(vararg elems: T): Set<T> = __KSet(elems.toCollection(HashSet()))
 
-fun <T> as_Set(elems: Iterable<T>): Set<T> = __KSet(HashSet<T>(elems.count()).apply { addAll(elems) })
+fun <T> as_Set(elems: Iterable<T>): Set<T> = __KSet(toElementSet(elems))
 
 fun <T> as_Set(elems: Array<T>): Set<T> = __KSet(elems.toCollection(HashSet()))
 
@@ -24,12 +24,19 @@ fun <T> mk_Set1(vararg elems: T): Set1<T> =
         __KSet1(elems.toCollection(HashSet()))
     }
 
-fun <T> as_Set1(elems: Iterable<T>): Set1<T> =
-    if (elems.count() == 0) {
+fun <T> as_Set1(elems: Iterable<T>): Set1<T> = toElementSet(elems).let { elements ->
+    if (elements.isEmpty()) {
         throw PreconditionFailure("Cannot convert to set1 without elements")
     } else {
-        __KSet1(HashSet<T>(elems.count()).apply { addAll(elems) })
+        __KSet1(elements)
     }
+}
+
+/*
+ * Iterates elems once. Counting them first, to size the set, would iterate an Iterable that is not a Collection twice.
+ */
+private fun <T> toElementSet(elems: Iterable<T>): HashSet<T> =
+    if (elems is Collection<T>) HashSet(elems) else elems.toCollection(HashSet())
 
 fun <T> as_Set1(elems: Array<T>): Set1<T> =
     if (elems.isEmpty()) {

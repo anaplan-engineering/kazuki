@@ -17,9 +17,33 @@ interface _KMapping<D, R, M : Mapping<D, R>> : Mapping<D, R>, _KRelation<D, R, M
 
     val baseMap: Map<D, R>
 
+    /*
+     * The maplets are a view over baseMap, not a copy: making the set costs nothing, and each maplet is made only as
+     * the view is iterated. Iterating, hashing and comparing a mapping all go through elements.
+     */
     override val elements: Set<Tuple2<D, R>>
-        get() = set(baseMap.entries) { (k, v) -> mk_(k, v) }
+        get() = _MapletView(baseMap)
 
+}
+
+/*
+ * A read-only set of the maplets in baseMap. It is not a Kazuki object, so it can be the state of a Kazuki set.
+ */
+internal class _MapletView<D, R>(private val baseMap: Map<D, R>) : AbstractSet<Tuple2<D, R>>() {
+
+    override val size get() = baseMap.size
+
+    override fun isEmpty() = baseMap.isEmpty()
+
+    override fun contains(element: Tuple2<D, R>) =
+        baseMap.containsKey(element._1) && baseMap[element._1] == element._2
+
+    override fun iterator(): Iterator<Tuple2<D, R>> = baseMap.entries.iterator().let { entries ->
+        object : Iterator<Tuple2<D, R>> {
+            override fun hasNext() = entries.hasNext()
+            override fun next() = entries.next().let { (k, v) -> mk_(k, v) }
+        }
+    }
 }
 
 

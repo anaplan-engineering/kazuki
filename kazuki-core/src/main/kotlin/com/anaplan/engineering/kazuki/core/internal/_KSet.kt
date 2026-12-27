@@ -76,7 +76,11 @@ internal class __KSet1<T>(override val elements: Set<T>) :
 
 internal fun <T, S : Set<T>> S.transformSet(fn: (_KSet<T, S>) -> Collection<T>): S {
     val kSet = this as? _KSet<T, S> ?: throw PreconditionFailure("Set ${this::class} was implemented outside Kazuki")
-    val elements = fn(kSet).toSet()
+    /*
+     * fn already makes a new collection. When that is a set it becomes the new state as it is: copying it again would
+     * change nothing. A Kazuki set is still copied, as Kazuki objects are never the state of another.
+     */
+    val elements = fn(kSet).let { if (it is Set<T> && it !is _KazukiObject) it else it.toSet() }
     if (kSet is Set1<*> && elements.isEmpty()) {
         throw PreconditionFailure("Cannot create set1 without elements")
     }
