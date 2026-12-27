@@ -106,5 +106,30 @@ infix operator fun <D, R, M : Mapping<D, R>> M.times(r: Relation<D, R>) = transf
 
 fun <D, R> dmerge(mappings: Set<Mapping<D, R>>) = as_Mapping(mappings.flatten())
 
+/*
+ * The composition of two mappings, as VDM's m1 comp m2: each element d of the domain of m maps to this[m[d]].
+ *
+ * Every value of m must be in the domain of this mapping.
+ */
+infix fun <A, B, C> Mapping<B, C>.comp(m: Mapping<A, B>): Mapping<A, C> =
+    if (!(m.rng subset dom)) {
+        throw PreconditionFailure("Cannot compose: ${m.rng - dom} not in the domain of the outer mapping")
+    } else {
+        as_Mapping(m.map { (a, b) -> mk_(a, this[b]) })
+    }
+
+/*
+ * A mapping composed with itself n times, as VDM's m ** n. m ** 0 maps each element of the domain to itself and
+ * m ** 1 is m.
+ *
+ * Beyond that the mapping is applied to its own values, so every value must also be in the domain.
+ */
+fun <T> Mapping<T, T>.iterate(n: nat): Mapping<T, T> =
+    if (n > 1uL && !(rng subset dom)) {
+        throw PreconditionFailure("Cannot iterate: ${rng - dom} not in the domain of the mapping")
+    } else {
+        (1uL..n).fold(mapping(dom) { mk_(it, it) }) { m, _ -> this comp m }
+    }
+
 // TODO - generate for consistency
 

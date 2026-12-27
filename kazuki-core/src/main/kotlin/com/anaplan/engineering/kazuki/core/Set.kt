@@ -122,6 +122,26 @@ fun <T> Set<T>.single(): T {
 
 fun <T> dunion(sets: Set<Set<T>>) = as_Set(sets.flatten())
 
+/*
+ * The distributed intersection of sets, as VDM's dinter: the elements that are in every one of them.
+ *
+ * VDM leaves dinter of the empty set undefined, so it is refused.
+ */
+fun <T> dinter(sets: Set<Set<T>>): Set<T> =
+    if (sets.isEmpty()) {
+        throw PreconditionFailure("Cannot take dinter of an empty set of sets")
+    } else {
+        as_Set(sets.first().kotlinFilter { e -> forall(sets) { e in it } })
+    }
+
+/*
+ * The power set, as VDM's power: every subset of s, the empty set and s included.
+ *
+ * Each element of s doubles the subsets found so far, so a set of n elements has 2^n subsets.
+ */
+fun <T> power(s: Set<T>): Set<Set<T>> =
+    as_Set(s.fold(listOf(mk_Set<T>())) { subsets, e -> subsets + subsets.map { it + e } })
+
 infix operator fun <T, S : Set<T>> S.plus(s: Set<T>) = transformSet { it.elements.toKSetState().addAll(s) }
 infix operator fun <T, S : Set<T>> S.plus(t: T) = transformSet { it.elements.toKSetState().add(t) }
 

@@ -93,6 +93,27 @@ fun <T, S : Sequence<T>> S.take(n: nat) =
 
 fun <T, S : Sequence<T>> S.reverse() = transformSequence { it.elements.reversed() }
 
+/*
+ * The subsequence from index i to index j, inclusive, as VDM's s(i, ..., j).
+ *
+ * As in VDM, an i below 1 is read as 1 and a j beyond len is read as len, and the subsequence is empty when j is
+ * below i.
+ */
+fun <T, S : Sequence<T>> S.subsequence(i: integer, j: integer) = transformSequence {
+    it.elements.filterIndexed { k, _ -> (k + 1).toLong() in i..j }
+}
+
+/*
+ * The sequence modification s ++ m, as VDM writes it: the element at each index in the domain of m is replaced by
+ * the value m maps it to. Every index in m must be an index of the sequence.
+ */
+infix operator fun <T, S : Sequence<T>> S.times(m: Mapping<nat1, T>) =
+    if (!(m.dom subset inds)) {
+        throw PreconditionFailure("Cannot modify indices ${m.dom - inds} which are not in the sequence")
+    } else {
+        transformSequence { it.elements.mapIndexed { k, e -> (k + 1).toNat1().let { i -> if (i in m.dom) m[i] else e } } }
+    }
+
 fun <T, S : Sequence<T>> S.insert(t: T, i: nat1) =
     if (i < 1u || i > len + 1u) {
         throw PreconditionFailure("Index $i is out of bounds")
@@ -221,6 +242,12 @@ fun <T> Sequence<T>.count(): nat = kotlinCount().toNat()
 fun <T> Sequence<T>.tail() = drop(1uL)
 
 fun <T> Sequence1<T>.tail(): Sequence<T> = if (len > 1uL) drop(1uL) else mk_Seq()
+
+/*
+ * The distributed concatenation of a sequence of sequences, as VDM's conc. Unlike dcat of a Sequence1, it allows
+ * an empty sequence of sequences, whose concatenation is the empty sequence.
+ */
+fun <T> conc(seqs: Sequence<Sequence<T>>): Sequence<T> = as_Seq(seqs.flatten())
 
 fun <T, S : Sequence<T>> dcat(seqs: Sequence1<S>) =
     if (seqs.size == 1) {
