@@ -1,6 +1,7 @@
 package com.anaplan.engineering.kazuki.core
 
 import com.anaplan.engineering.kazuki.core.internal.*
+import kotlinx.collections.immutable.mutate
 
 interface Mapping<D, out R> : Relation<D, R> {
 
@@ -70,11 +71,17 @@ fun <D, R> as_Mapping1(maplets: Iterable<Tuple2<D, R>>): Mapping1<D, R> {
 
 fun <D, R> mk_Mapping1(vararg maplets: Tuple2<D, R>) = as_Mapping1(maplets.toList())
 
+/*
+ * The failure message pretty-prints three values, so it is built only when a domain element maps to two values. Building
+ * it for every maplet, as passing it to pre did, made pretty-printing a large part of building any mapping.
+ */
 private fun <D, R> createBaseMap(maplets: Iterable<Tuple2<D, R>>): LinkedHashMap<D, R> =
     LinkedHashMap<D, R>().apply {
         maplets.forEach { (d, r) ->
-            pre("${d.prettyOrDefault()} cannot map to ${get(d).prettyOrDefault()} and ${r.prettyOrDefault()}") {
-                containsKey(d) implies { get(d) == r }
+            if (containsKey(d) && get(d) != r) {
+                throw PreconditionFailure(
+                    "${d.prettyOrDefault()} cannot map to ${get(d).prettyOrDefault()} and ${r.prettyOrDefault()}"
+                )
             }
             put(d, r)
         }
@@ -82,31 +89,19 @@ private fun <D, R> createBaseMap(maplets: Iterable<Tuple2<D, R>>): LinkedHashMap
 
 infix fun <D, R, M : Mapping<D, R>> M.munion(r: Relation<D, R>) = this + r
 
+/*
+ * An override puts each maplet into the persistent state, so it costs O(log n) for each maplet rather than a copy of
+ * the mapping. A domain element that is already mapped keeps its place in the order; a new one goes at the end.
+ */
 infix operator fun <D, R, M : Mapping<D, R>> M.times(t: Tuple2<D, R>) = transformMapping {
-    LinkedHashMap<D, R>().apply {
-        put(t._1, t._2)
-        it.forEach {
-            if (!containsKey(it._1)) {
-                put(it._1, it._2)
-            }
-        }
-    }
+    it.baseMap.toKMapState().put(t._1, t._2)
 }
 
 infix operator fun <D, R, M : Mapping<D, R>> M.times(r: Relation<D, R>) = transformMapping {
     if (!is_Mapping(r)) {
         throw PreconditionFailure("Argument to mapping override must be mapping")
     }
-    LinkedHashMap<D, R>().apply {
-        r.forEach {
-            put(it._1, it._2)
-        }
-        it.forEach {
-            if (!containsKey(it._1)) {
-                put(it._1, it._2)
-            }
-        }
-    }
+    it.baseMap.toKMapState().mutate { m -> r.forEach { (d, v) -> m[d] = v } }
 }
 
 fun <D, R> dmerge(mappings: Set<Mapping<D, R>>) = as_Mapping(mappings.flatten())

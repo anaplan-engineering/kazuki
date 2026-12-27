@@ -1,6 +1,7 @@
 package com.anaplan.engineering.kazuki.core.internal
 
 import com.anaplan.engineering.kazuki.core.*
+import kotlinx.collections.immutable.PersistentMap
 
 interface _KMapping<D, R, M : Mapping<D, R>> : Mapping<D, R>, _KRelation<D, R, M> {
     fun construct(baseMap: Map<D, R>): M
@@ -25,6 +26,16 @@ interface _KMapping<D, R, M : Mapping<D, R>> : Mapping<D, R>, _KRelation<D, R, M
         get() = _MapletView(baseMap)
 
 }
+
+/*
+ * Two mappings have the same maplets exactly when their base maps are equal: the same domain, with each element mapped
+ * to the same value. Comparing the maps looks each key up once, where comparing elements makes a tuple for every maplet
+ * and then looks that up.
+ *
+ * A relation that is not a mapping has no base map, so it is still compared by its maplets.
+ */
+fun _KMapping<*, *, *>.equalMaplets(other: Relation<*, *>) =
+    if (other is _KMapping<*, *, *>) baseMap == other.baseMap else elements == other
 
 /*
  * A read-only set of the maplets in baseMap. It is not a Kazuki object, so it can be the state of a Kazuki set.
@@ -65,8 +76,11 @@ interface _KInjectiveMapping<D, R, M : InjectiveMapping<D, R>> : InjectiveMappin
 }
 
 // TODO - generate impls for consistency
-internal class __KMapping<D, R>(override val baseMap: Map<D, R>) : _KMapping<D, R, Mapping<D, R>>,
+internal class __KMapping<D, R> private constructor(override val baseMap: PersistentMap<D, R>, unit: Unit) :
+    _KMapping<D, R, Mapping<D, R>>,
     _KSet<Tuple2<D, R>, Mapping<D, R>> {
+
+    constructor(baseMap: Map<D, R>) : this(baseMap.toKMapState(), Unit)
 
     init {
         assert(baseMap !is _KazukiObject) {
@@ -104,7 +118,7 @@ internal class __KMapping<D, R>(override val baseMap: Map<D, R>) : _KMapping<D, 
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
         if (other !is Relation<*, *>) return false
-        return elements == other
+        return equalMaplets(other)
     }
 
     override fun hashCode() = baseMap.hashCode()
@@ -116,10 +130,15 @@ internal class __KMapping<D, R>(override val baseMap: Map<D, R>) : _KMapping<D, 
     override fun toString() = "map$baseMap"
 }
 
-internal class __KInjectiveMapping<D, R>(override val baseMap: Map<D, R>) :
+internal class __KInjectiveMapping<D, R> private constructor(
+    override val baseMap: PersistentMap<D, R>,
+    unit: Unit,
+) :
     InjectiveMapping<D, R>,
     _KInjectiveMapping<D, R, InjectiveMapping<D, R>>,
     _KSet<Tuple2<D, R>, InjectiveMapping<D, R>> {
+
+    constructor(baseMap: Map<D, R>) : this(baseMap.toKMapState(), Unit)
 
     init {
         assert(baseMap !is _KazukiObject) {
@@ -160,7 +179,7 @@ internal class __KInjectiveMapping<D, R>(override val baseMap: Map<D, R>) :
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
         if (other !is Relation<*, *>) return false
-        return elements == other
+        return equalMaplets(other)
     }
 
     override fun hashCode() = baseMap.hashCode()
@@ -178,10 +197,15 @@ internal class __KInjectiveMapping<D, R>(override val baseMap: Map<D, R>) :
     }
 }
 
-internal class __KInjectiveMapping1<D, R>(override val baseMap: Map<D, R>) :
+internal class __KInjectiveMapping1<D, R> private constructor(
+    override val baseMap: PersistentMap<D, R>,
+    unit: Unit,
+) :
     InjectiveMapping1<D, R>,
     _KInjectiveMapping<D, R, InjectiveMapping1<D, R>>,
     _KSet<Tuple2<D, R>, InjectiveMapping1<D, R>> {
+
+    constructor(baseMap: Map<D, R>) : this(baseMap.toKMapState(), Unit)
 
     init {
         assert(baseMap !is _KazukiObject) {
@@ -220,7 +244,7 @@ internal class __KInjectiveMapping1<D, R>(override val baseMap: Map<D, R>) :
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
         if (other !is Relation<*, *>) return false
-        return elements == other
+        return equalMaplets(other)
     }
 
     override fun hashCode() = baseMap.hashCode()
@@ -239,8 +263,11 @@ internal class __KInjectiveMapping1<D, R>(override val baseMap: Map<D, R>) :
 
 }
 
-internal class __KMapping1<D, R>(override val baseMap: Map<D, R>) : Mapping1<D, R>,
+internal class __KMapping1<D, R> private constructor(override val baseMap: PersistentMap<D, R>, unit: Unit) :
+    Mapping1<D, R>,
     _KMapping<D, R, Mapping1<D, R>>, _KSet<Tuple2<D, R>, Mapping1<D, R>> {
+
+    constructor(baseMap: Map<D, R>) : this(baseMap.toKMapState(), Unit)
 
     init {
         assert(baseMap !is _KazukiObject) {
@@ -277,7 +304,7 @@ internal class __KMapping1<D, R>(override val baseMap: Map<D, R>) : Mapping1<D, 
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
         if (other !is Relation<*, *>) return false
-        return elements == other
+        return equalMaplets(other)
     }
 
     override fun hashCode() = baseMap.hashCode()

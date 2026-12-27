@@ -6,6 +6,7 @@ plugins {
 
 dependencies {
     implementation 'org.slf4j:slf4j-api:2.0.16'
+    implementation 'org.jetbrains.kotlinx:kotlinx-collections-immutable-jvm:0.3.8'
 }
 
 compileKotlin {

@@ -1,6 +1,7 @@
 package com.anaplan.engineering.kazuki.toolkit.sequence
 
 import com.anaplan.engineering.kazuki.core.Tuple2
+import com.anaplan.engineering.kazuki.core.as_Seq
 import com.anaplan.engineering.kazuki.core.function
 import com.anaplan.engineering.kazuki.core.mk_
 import com.anaplan.engineering.kazuki.core.mk_Seq
@@ -60,6 +61,52 @@ class TestSequenceOrd {
         assertEquals(true, SequenceOrd.byFunction(TupleComparator).descending(
             mk_Seq(mk_("a", 122), mk_("a", 22), mk_("c", 12), mk_("a", 8)))
         )
+    }
+
+    @Test
+    fun sort_natural() {
+        val sort = SequenceOrd.natural<Int>().sort
+        assertEquals(mk_Seq(), sort(mk_Seq()))
+        assertEquals(mk_Seq(7), sort(mk_Seq(7)))
+        assertEquals(mk_Seq(1, 2, 3), sort(mk_Seq(3, 1, 2)))
+        assertEquals(mk_Seq(1, 2, 2, 3, 3), sort(mk_Seq(3, 2, 3, 1, 2)))
+    }
+
+    @Test
+    fun sort_byFunction() {
+        val sort = SequenceOrd.byFunction(TupleComparator).sort
+        assertEquals(mk_Seq(), sort(mk_Seq()))
+        assertEquals(mk_Seq(mk_("a", 1)), sort(mk_Seq(mk_("a", 1))))
+        assertEquals(
+            mk_Seq(mk_("b", 1), mk_("a", 12), mk_("c", 18)),
+            sort(mk_Seq(mk_("c", 18), mk_("b", 1), mk_("a", 12)))
+        )
+    }
+
+    /*
+     * TupleComparator compares only the Int, so mk_("c", 1), mk_("a", 1) and mk_("b", 1) are equal to it.
+     *
+     * The sort is stable, so those three keep the order they have in the input.
+     */
+    @Test
+    fun sort_byFunctionKeepsInputOrderOfEqualElements() {
+        assertEquals(
+            mk_Seq(mk_("c", 1), mk_("a", 1), mk_("b", 1), mk_("d", 2)),
+            SequenceOrd.byFunction(TupleComparator).sort(mk_Seq(mk_("d", 2), mk_("c", 1), mk_("a", 1), mk_("b", 1)))
+        )
+    }
+
+    /*
+     * Sorting by recursive insertion checked insert's contracts at every level, which made 2000 elements impractical.
+     *
+     * The sort now checks its post-condition once, so this takes well under a second.
+     */
+    @Test
+    fun sort_largeSequence() {
+        val reversed = as_Seq((2000 downTo 1).toList())
+        assertEquals(as_Seq((1..2000).toList()), SequenceOrd.natural<Int>().sort(reversed))
+        val tuples = as_Seq((2000 downTo 1).map { mk_("x", it) })
+        assertEquals(as_Seq((1..2000).map { mk_("x", it) }), SequenceOrd.byFunction(TupleComparator).sort(tuples))
     }
 
     companion object {

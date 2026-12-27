@@ -331,7 +331,7 @@ internal fun TypeSpec.Builder.addRecordType(
                     endControlFlow()
 
                     beginControlFlow(
-                        "if (!(%N.%N.isInstance(this) && this.%N.isInstance(%N)))",
+                        "if (!(%N.%N.java.isInstance(this) && this.%N.java.isInstance(%N)))",
                         otherParameterName,
                         comparableWithPropertyName,
                         comparableWithPropertyName,
@@ -444,7 +444,7 @@ internal fun TypeSpec.Builder.addRecordType(
                 }
 
                 beginControlFlow(
-                    "if (!(%N.%N.isInstance(%N) && %N.%N.isInstance(%N)))",
+                    "if (!(%N.%N.java.isInstance(%N) && %N.%N.java.isInstance(%N)))",
                     otherParameterName,
                     comparableWithPropertyName,
                     candidateValName,

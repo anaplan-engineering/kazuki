@@ -1,6 +1,7 @@
 package com.anaplan.engineering.kazuki.core.internal
 
 import com.anaplan.engineering.kazuki.core.*
+import kotlinx.collections.immutable.PersistentSet
 import kotlin.reflect.KClass
 
 interface _KSet<T, S : Set<T>> : Set<T>, _KazukiObject {
@@ -13,7 +14,10 @@ interface _KSet<T, S : Set<T>> : Set<T>, _KazukiObject {
 }
 
 // TODO - generate impls
-internal class __KSet<T>(override val elements: Set<T>) : Set<T> by elements, _KSet<T, Set<T>> {
+internal class __KSet<T> private constructor(override val elements: PersistentSet<T>, unit: Unit) :
+    Set<T> by elements, _KSet<T, Set<T>> {
+
+    constructor(elements: Iterable<T>) : this(elements.toKSetState(), Unit)
 
     init {
         assert(elements !is _KazukiObject) {
@@ -40,10 +44,12 @@ internal class __KSet<T>(override val elements: Set<T>) : Set<T> by elements, _K
     override fun pretty() = "{${elements.joinToString(", ") { it.prettyOrDefault() }}}"
 }
 
-internal class __KSet1<T>(override val elements: Set<T>) :
+internal class __KSet1<T> private constructor(override val elements: PersistentSet<T>, unit: Unit) :
     _KSet<T, Set<T>>,
     Set1<T>,
     Set<T> by elements {
+
+    constructor(elements: Iterable<T>) : this(elements.toKSetState(), Unit)
 
     init {
         assert(elements !is _KazukiObject) {

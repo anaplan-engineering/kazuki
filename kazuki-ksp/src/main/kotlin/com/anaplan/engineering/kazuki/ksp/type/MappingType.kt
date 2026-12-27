@@ -315,7 +315,7 @@ private fun TypeSpec.Builder.addMappingType(
                 endControlFlow()
 
                 beginControlFlow(
-                    "if (!(%N.%N.isInstance(this) && this.%N.isInstance(%N)))",
+                    "if (!(%N.%N.java.isInstance(this) && this.%N.java.isInstance(%N)))",
                     equalsParameterName,
                     comparableWithPropertyName,
                     comparableWithPropertyName,
@@ -326,7 +326,8 @@ private fun TypeSpec.Builder.addMappingType(
 
                 if (comparableWith.property == null) {
                     addStatement(
-                        "return %N == %N.%N", baseSetPropertyName, equalsParameterName, baseSetPropertyName
+                        "return %M(%N)", MemberName("com.anaplan.engineering.kazuki.core.internal", "equalMaplets"),
+                        equalsParameterName
                     )
                 } else {
                     val comparablePropertyName = comparableWith.property.simpleName.getShortName()
@@ -363,11 +364,13 @@ private fun TypeSpec.Builder.addMappingType(
             )
             beginControlFlow("%N.forEach", mapletsParameterName)
             addStatement("(d, r) -> ")
-            beginControlFlow(
-                "${InbuiltNames.pre}(%P)",
+            // As createBaseMap in kazuki-core: the message is built only when d maps to two values.
+            beginControlFlow("if (containsKey(d) && get(d) != r)")
+            addStatement(
+                "throw %T(%P)",
+                PreconditionFailure::class,
                 "\${d.prettyOrDefault()} cannot map to \${get(d).prettyOrDefault()} and \${r.prettyOrDefault()}"
             )
-            addStatement("if (containsKey(d)) get(d) == r else true")
             endControlFlow()
             addStatement("put(d, r)")
             endControlFlow()
