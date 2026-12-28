@@ -5,6 +5,7 @@ import org.junit.runner.RunWith
 import org.junit.runners.Parameterized
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotEquals
 
 
 @RunWith(Parameterized::class)
@@ -84,5 +85,52 @@ class TestRelation(
             mk_Relation(mk_(1, 1), mk_(1, 2), mk_(2, 1), mk_(2, 2), mk_(2, 3), mk_(1, 3)),
             mk_Relation(mk_(1, 2), mk_(2, 1), mk_(2, 3)).closure
         )
+    }
+
+    @Test
+    fun mappingAndRelationWithSameMapletsAreEqualWithSameHash() {
+        val m = mk_Mapping(mk_(1, 2), mk_(3, 4))
+        val r = mk_Relation(mk_(1, 2), mk_(3, 4))
+        assertEquals<Any>(r, m)
+        assertEquals<Any>(m, r)
+        assertEquals(r.hashCode(), m.hashCode())
+        assertEquals(1, mk_Set<Relation<Int, Int>>(m, r).size)
+    }
+
+    @Test
+    fun mappingWithNullValues() {
+        val m = mk_Mapping<Int, Int?>(mk_(1, null), mk_(2, 3))
+        assertEquals(null, m[1])
+        assertEquals(3, m[2])
+        causesPreconditionFailure { m[4] }
+        assertEquals(true, mk_(1, null) in m)
+        assertEquals(false, mk_(4, null) in m)
+    }
+
+    /*
+     * A mapping filtered by rrt, rsub, drt or dsub is equal to one made directly from the maplets it keeps.
+     *
+     * From 33 maplets the base map's trie has more than one level, and removing maplets can leave it a different shape
+     * from the trie of the same maplets made directly, which persistent map equals reports as unequal.
+     */
+    @Test
+    fun filteredMappingEqualsMappingOfSameMaplets() {
+        fun rebuilt(m: Mapping<Int, Int>) = as_Mapping<Int, Int>(m.map { mk_(it._1, it._2) })
+        for (n in 1..100) {
+            val m = as_Mapping<Int, Int>((1..n).map { mk_(it, it % 7) })
+            val filtered = listOf(
+                m rrt mk_Set(1),
+                m rsub mk_Set(1),
+                m drt mk_Set(1, 2),
+                m dsub mk_Set(1, 2),
+                m dsub as_Set((1..n).filter { it % 3 != 0 } + (1000..1000 + n))
+            )
+            filtered.forEach {
+                assertEquals(rebuilt(it), it)
+                assertEquals(it, rebuilt(it))
+                assertEquals(rebuilt(it).hashCode(), it.hashCode())
+            }
+            if (n > 3) assertNotEquals(m dsub mk_Set(1, 2), m dsub mk_Set(1, 3))
+        }
     }
 }
