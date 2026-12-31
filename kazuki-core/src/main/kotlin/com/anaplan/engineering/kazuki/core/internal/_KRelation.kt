@@ -36,6 +36,14 @@ internal class __KRelation<D, R>(override val elements: Set<Tuple2<D, R>>) :
 
     override val comparableWith = Set::class
 
+    /*
+     * The range elements each domain element maps to, built the first time an image is asked for. Every later image
+     * looks its elements up here rather than passing over every maplet.
+     */
+    internal val index: Map<D, Set<R>> by lazy {
+        LinkedHashMap<D, LinkedHashSet<R>>().apply { elements.forEach { (d, r) -> getOrPut(d) { LinkedHashSet() }.add(r) } }
+    }
+
     override val dom by lazy { com.anaplan.engineering.kazuki.core.set(elements) { it._1 } }
 
     override val rng by lazy { com.anaplan.engineering.kazuki.core.set(elements) { it._2 } }

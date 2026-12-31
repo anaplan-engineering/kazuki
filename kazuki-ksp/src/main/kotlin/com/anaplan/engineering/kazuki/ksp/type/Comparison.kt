@@ -15,6 +15,11 @@ import com.squareup.kotlinpoet.ksp.toClassName
 import com.squareup.kotlinpoet.ksp.toTypeVariableName
 import kotlin.reflect.KClass
 
+/*
+ * Generated equals checks both objects against comparableWith with comparableWith.java.isInstance. KClass.isInstance
+ * goes through Kotlin reflection, which made the check a large part of comparing records. comparableWith is always a
+ * class or interface, never a primitive, so the Java class gives the same answer.
+ */
 internal const val comparableWithPropertyName = "comparableWith"
 private val comparableWithTypeName = KClass::class.asTypeName().parameterizedBy(STAR)
 

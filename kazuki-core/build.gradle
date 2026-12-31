@@ -5,7 +5,8 @@ plugins {
 }
 
 dependencies {
-    implementation 'org.slf4j:slf4j-api:2.0.16'
+    implementation libs.slf4j.api
+    implementation libs.kotlinx.collections.immutable
 }
 
 compileKotlin {
@@ -15,7 +16,10 @@ compileKotlin {
 
 // TODO - figure out how to do this from the plugin ?!
 sourceSets {
-    main.kotlin.srcDirs "$buildDir/generated/kazuki/main/kotlin"
+    main.kotlin {
+        srcDir generateFunctions
+        srcDir generateTuples
+    }
 }
 
 publishing {

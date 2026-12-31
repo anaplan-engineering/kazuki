@@ -178,7 +178,7 @@ private fun TypeSpec.Builder.addSetType(
                     endControlFlow()
 
                     beginControlFlow(
-                        "if (!(%N.%N.isInstance(this) && this.%N.isInstance(%N)))",
+                        "if (!(%N.%N.java.isInstance(this) && this.%N.java.isInstance(%N)))",
                         equalsParameterName,
                         comparableWithPropertyName,
                         comparableWithPropertyName,

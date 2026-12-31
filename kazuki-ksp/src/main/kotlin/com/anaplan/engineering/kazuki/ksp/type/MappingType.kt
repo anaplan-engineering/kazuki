@@ -5,6 +5,7 @@ import com.anaplan.engineering.kazuki.core.internal.*
 import com.anaplan.engineering.kazuki.ksp.*
 import com.anaplan.engineering.kazuki.ksp.type.property.PropertyProcessor
 import com.anaplan.engineering.kazuki.ksp.type.property.addFunctionProviders
+import com.anaplan.engineering.kazuki.ksp.type.property.toClassNameStrict
 import com.google.devtools.ksp.KspExperimental
 import com.google.devtools.ksp.symbol.KSClassDeclaration
 import com.squareup.kotlinpoet.*
@@ -85,7 +86,7 @@ private fun TypeSpec.Builder.addMappingType(
     logger.debug("Creating mapping=$interfaceName ${superInterface.simpleName} $domainTypeName->$rangeTypeName")
     val baseMapPropertyName = "baseMap"
     val baseSetPropertyName = "elements"
-    val superMappingTypeName = mappingType.toClassName().parameterizedBy(domainTypeName, rangeTypeName)
+    val superMappingTypeName = mappingType.toClassNameStrict().parameterizedBy(domainTypeName, rangeTypeName)
     val suffix = if (requiresNonEmpty) "Mapping1" else "Mapping"
     val implClassName = "${interfaceName}_$suffix"
     val mapType = Map::class.asClassName().parameterizedBy(domainTypeName, rangeTypeName)
@@ -315,7 +316,7 @@ private fun TypeSpec.Builder.addMappingType(
                 endControlFlow()
 
                 beginControlFlow(
-                    "if (!(%N.%N.isInstance(this) && this.%N.isInstance(%N)))",
+                    "if (!(%N.%N.java.isInstance(this) && this.%N.java.isInstance(%N)))",
                     equalsParameterName,
                     comparableWithPropertyName,
                     comparableWithPropertyName,
@@ -326,7 +327,8 @@ private fun TypeSpec.Builder.addMappingType(
 
                 if (comparableWith.property == null) {
                     addStatement(
-                        "return %N == %N.%N", baseSetPropertyName, equalsParameterName, baseSetPropertyName
+                        "return %M(%N)", MemberName("com.anaplan.engineering.kazuki.core.internal", "equalMaplets"),
+                        equalsParameterName
                     )
                 } else {
                     val comparablePropertyName = comparableWith.property.simpleName.getShortName()
@@ -363,11 +365,13 @@ private fun TypeSpec.Builder.addMappingType(
             )
             beginControlFlow("%N.forEach", mapletsParameterName)
             addStatement("(d, r) -> ")
-            beginControlFlow(
-                "${InbuiltNames.pre}(%P)",
+            // As createBaseMap in kazuki-core: the message is built only when d maps to two values.
+            beginControlFlow("if (containsKey(d) && get(d) != r)")
+            addStatement(
+                "throw %T(%P)",
+                PreconditionFailure::class,
                 "\${d.prettyOrDefault()} cannot map to \${get(d).prettyOrDefault()} and \${r.prettyOrDefault()}"
             )
-            addStatement("if (containsKey(d)) get(d) == r else true")
             endControlFlow()
             addStatement("put(d, r)")
             endControlFlow()

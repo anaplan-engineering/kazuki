@@ -16,7 +16,6 @@ import com.google.devtools.ksp.symbol.KSTypeParameter
 import com.squareup.kotlinpoet.*
 import com.squareup.kotlinpoet.ParameterizedTypeName.Companion.parameterizedBy
 import com.squareup.kotlinpoet.ksp.toClassName
-import com.squareup.kotlinpoet.ksp.toTypeName
 import com.squareup.kotlinpoet.ksp.toTypeParameterResolver
 import com.squareup.kotlinpoet.ksp.toTypeVariableName
 
@@ -183,6 +182,11 @@ internal fun TypeSpec.Builder.addRecordType(
                         )
                         addStatement("$failedClausesValName.isEmpty()")
                         endControlFlow()
+                        /*
+                         * The candidate has passed every clause, so return it. Constructing a new record with the
+                         * invariant enforced would only check every clause again.
+                         */
+                        addStatement("return $candidateValName")
                     }
                     endControlFlow()
                     addStatement("return %N(${params.joinToString(", ")}, $enforceInvariantParamName)", implClassName)
@@ -326,7 +330,7 @@ internal fun TypeSpec.Builder.addRecordType(
                     endControlFlow()
 
                     beginControlFlow(
-                        "if (!(%N.%N.isInstance(this) && this.%N.isInstance(%N)))",
+                        "if (!(%N.%N.java.isInstance(this) && this.%N.java.isInstance(%N)))",
                         otherParameterName,
                         comparableWithPropertyName,
                         comparableWithPropertyName,
@@ -412,7 +416,7 @@ internal fun TypeSpec.Builder.addRecordType(
                         beginControlFlow(
                             "if (%N._${tc.index}·!is·%T)",
                             otherParameterName,
-                            type.starProjection().toTypeName()
+                            type.runtimeCheckTypeName()
                         )
                         addStatement("return false")
                         endControlFlow()
@@ -439,7 +443,7 @@ internal fun TypeSpec.Builder.addRecordType(
                 }
 
                 beginControlFlow(
-                    "if (!(%N.%N.isInstance(%N) && %N.%N.isInstance(%N)))",
+                    "if (!(%N.%N.java.isInstance(%N) && %N.%N.java.isInstance(%N)))",
                     otherParameterName,
                     comparableWithPropertyName,
                     candidateValName,
@@ -664,11 +668,15 @@ internal fun TypeSpec.Builder.addRecordType(
                     *allTupleComponents.map { it.name }.toTypedArray()
                 )
                 addStatement("require(${candidateValName}·is·%T)", _Constructable::class.asTypeName())
+                /*
+                 * A valid candidate is returned as it is. Constructing it again with the invariant enforced would
+                 * check every clause twice more.
+                 *
+                 * Fixed components are not parameters of conditionalTransform, so the candidate always keeps this
+                 * record's fixed values and needs no check of them.
+                 */
                 beginControlFlow("if ($candidateValName.$validityFunctionName())")
-                addStatement(
-                    "return $onSuccessParamName($constructableValName.$constructFunctionName(${allTupleComponents.joinToString { "%N" }}, true))",
-                    *allTupleComponents.map { it.name }.toTypedArray()
-                )
+                addStatement("return $onSuccessParamName($candidateValName)")
                 nextControlFlow("else")
                 addStatement("return $onFailureParamName(this)")
                 endControlFlow()

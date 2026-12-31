@@ -15,6 +15,7 @@ import org.junit.runner.RunWith
 import org.junit.runners.Parameterized
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotEquals
 
 /**
  * Test standard map operations on implementations of all mapping types
@@ -253,6 +254,23 @@ class TestMapping(
         }
         assertEquals(create(mk_(1, 2)), create(mk_(1, 2)))
         assertEquals(create(mk_(1, 2), mk_(2, 3)), create(mk_(2, 3), mk_(1, 2)))
+        assertNotEquals(create(mk_(1, 2)), create(mk_(1, 3)))
+        assertNotEquals(create(mk_(1, 2)), create(mk_(2, 2)))
+        assertNotEquals(create(mk_(1, 2)), create(mk_(1, 2), mk_(2, 3)))
+    }
+
+    @Test
+    fun filter() {
+        val m = create(mk_(1, 2), mk_(2, 3), mk_(3, 4))
+        if (allowsEmpty) {
+            assertEquals(create(), m.filter { false })
+        } else {
+            causesPreconditionFailure { m.filter { false } }
+        }
+        assertEquals(m, m.filter { true })
+        assertEquals(create(mk_(1, 2), mk_(3, 4)), m.filter { (d, _) -> d != 2 })
+        assertEquals(create(mk_(2, 3)), m.filter { (_, r) -> r == 3 })
+        assertEquals(m::class, m.filter { (d, _) -> d != 2 }::class)
     }
 
     @Test

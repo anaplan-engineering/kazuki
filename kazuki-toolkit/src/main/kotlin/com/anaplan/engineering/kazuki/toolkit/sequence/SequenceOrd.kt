@@ -40,20 +40,18 @@ object SequenceOrd {
             )
         }
 
-        // TODO requires construct capability
-        val sort: (Sequence<T>) -> Sequence<T> by lazy {
-            function(
-                command = { s ->
-                    when {
-                        s.isEmpty() -> mk_Seq()
-                        s.size == 1 -> s
-                        else -> insert(s.head(), sort(s.tail()))
-                    }
-                },
-                post = { s, result -> s.elems == result.elems && ascending(result) },
-                measure = { s -> s.len }
-            )
-        }
+        /*
+         * sort orders with Kotlin's stable sort and checks its post-condition once, on the result.
+         *
+         * Building the result as insert(s.head(), sort(s.tail())) checked insert's pre- and post-conditions at every
+         * level of the recursion: ascending is linear and permutation is quadratic, so one sort cost about n^4.
+         *
+         * Both orders are stable, so elements that compare equal keep their order in s, as they did with insert.
+         */
+        val sort: (Sequence<T>) -> Sequence<T> = function(
+            command = { s: Sequence<T> -> as_Seq(s.sorted()) },
+            post = { s, result -> result.len == s.len && s.elems == result.elems && ascending(result) }
+        )
     }
 
     private val LTE = mk_Set(Ord.LT, Ord.EQ)
@@ -91,20 +89,20 @@ object SequenceOrd {
             )
         }
 
-        // TODO requires construct capability
-        val sort: (Sequence<T>) -> Sequence<T> by lazy {
-            function(
-                command = { s ->
-                    when {
-                        s.isEmpty() -> mk_Seq()
-                        s.size == 1 -> s
-                        else -> insert(s.head(), sort(s.tail()))
-                    }
-                },
-                post = { s, result -> s.elems == result.elems && ascending(result) },
-                measure = { s -> s.len }
-            )
-        }
+        // As Natural.sort: a stable sort by ordFn, with the post-condition checked once on the result.
+        val sort: (Sequence<T>) -> Sequence<T> = function(
+            command = { s: Sequence<T> -> as_Seq(s.sortedWith(comparator)) },
+            post = { s, result -> result.len == s.len && s.elems == result.elems && ascending(result) }
+        )
+
+        private val comparator
+            get() = Comparator<T> { l, r ->
+                when (ordFn(l, r)) {
+                    Ord.LT -> -1
+                    Ord.EQ -> 0
+                    Ord.GT -> 1
+                }
+            }
     }
 }
 
