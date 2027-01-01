@@ -28,6 +28,9 @@ Then `o == u` as they both represent the same set.
 
 The concept follows trivially for sequences and mappings.
 
+Relations and mappings are sets of pairs, and so are comparable with any other set. For example,
+`mk_Mapping(mk_(1, 2)) == mk_Set(mk_(1, 2))`.
+
 Record types are considered to be tuples and so will be comparable with any other tuples. For example:
 
 ```
@@ -49,6 +52,8 @@ val i2 = mk_IntRecord2(8, "a")
 ```
 
 Then `i1 == i2` as they both represent the same tuple.
+
+For the same reason `i1 == mk_(8, "a")` and `mk_(8, "a") == i1`.
 
 ## Customizing
 
@@ -92,6 +97,9 @@ And so:
 * `i3 == i4` as they have the same comparable type limit
 * `i3 != i2` and `i3 != i1` as they do not have the same comparable type limit
 * `i3 != i5` and `i4 != i5` as they do not have the same comparable type limit
+
+Collections may also be given a comparable type limit. Such a collection is not equal to a raw set, sequence, relation or
+mapping with the same elements, whichever of the two comes first in the comparison.
 
 Note:
 * Defining a comparable type limit will replace any inherited comparable type limit.

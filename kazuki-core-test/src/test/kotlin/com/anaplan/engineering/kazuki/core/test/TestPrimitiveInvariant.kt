@@ -2,6 +2,7 @@ package com.anaplan.engineering.kazuki.core.test
 
 import com.anaplan.engineering.kazuki.core.*
 import com.anaplan.engineering.kazuki.core.FourNums_Module.mk_FourNums
+import com.anaplan.engineering.kazuki.core.WeightedCoin_Module.mk_WeightedCoin
 import kotlin.test.Ignore
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -70,6 +71,13 @@ class TestPrimitiveInvariant {
         assertFailsWith<InvariantFailure> { mk_FourNums(1u, 111u, 1u, 1) }         // Outside of NE1's invariance
         assertFailsWith<InvariantFailure> { mk_FourNums(1u, 1u, 11u, 1) }          // Outside of NE2's invariance
         assertFailsWith<InvariantFailure> { mk_FourNums(1u, 1u, 1u, 17) }          // Outside of NE3's invariance
+    }
+
+    @Test
+    fun testDouble_SpecifiedInvariants() {
+        assertEquals(0.25, mk_WeightedCoin(0.25).heads)
+        assertFailsWith<InvariantFailure> { mk_WeightedCoin(1.5) }
+        assertFailsWith<InvariantFailure> { mk_WeightedCoin(-0.5) }
     }
 
     @Ignore

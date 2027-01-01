@@ -164,8 +164,7 @@ private fun TypeSpec.Builder.addMappingType(
                 ).build()
             )
         }
-        // TODO -- should this be Set? -- need _KRelation to extened _KSet if so
-        val comparableWith = addComparableWith(interfaceClassDcl, Relation::class.asClassName(), typeGenerationContext)
+        val comparableWith = addComparableWith(interfaceClassDcl, Set::class.asClassName(), typeGenerationContext)
         addFunctionProviders(properties.functionProviders, true, typeGenerationContext)
 
         val hashPropertyName = "hash"
@@ -224,7 +223,9 @@ private fun TypeSpec.Builder.addMappingType(
                 addParameter(dParameterName, domainTypeName)
                 returns(rangeTypeName)
                 addStatement(
-                    "return %N[%N] ?: throw %T(%P)",
+                    "return if (%N.containsKey(%N)) %N.getValue(%N) else throw %T(%P)",
+                    baseMapPropertyName,
+                    dParameterName,
                     baseMapPropertyName,
                     dParameterName,
                     PreconditionFailure::class,
@@ -239,7 +240,9 @@ private fun TypeSpec.Builder.addMappingType(
                 addParameter(elementParameterName, tupleType)
                 returns(Boolean::class)
                 addStatement(
-                    "return %N[%N._1]·==·%N._2",
+                    "return %N.containsKey(%N._1)·&& %N[%N._1]·==·%N._2",
+                    baseMapPropertyName,
+                    elementParameterName,
                     baseMapPropertyName,
                     elementParameterName,
                     elementParameterName,
@@ -309,8 +312,7 @@ private fun TypeSpec.Builder.addMappingType(
 
                 beginControlFlow(
                     "if (%N !is %T)", equalsParameterName,
-                    // TODO -- see comment above about Set
-                    _KRelation::class.asClassName().parameterizedBy(STAR, STAR, STAR)
+                    _KSet::class.asClassName().parameterizedBy(STAR, STAR)
                 )
                 addStatement("return false")
                 endControlFlow()
@@ -401,7 +403,6 @@ private fun TypeSpec.Builder.addMappingType(
             addStatement("return as_$interfaceName(%N.toList())", mapletsParameterName)
         }.build()
     )
-    // TDOO - check for duplicate domains
     addFunction(
         FunSpec.builder("is_$interfaceName").apply {
             if (interfaceTypeArguments.isNotEmpty()) {
@@ -419,7 +420,9 @@ private fun TypeSpec.Builder.addMappingType(
             )
             returns(Boolean::class)
             addStatement(
-                "return %N$implTypeArgs(%T().apply·{ %N.forEach{ put(it._1, it._2) } }, false).%N()",
+                "return %M(%N)·&& %N$implTypeArgs(%T().apply·{ %N.forEach{ put(it._1, it._2) } }, false).%N()",
+                MemberName(InbuiltNames.corePackage, "is_Mapping"),
+                mapletsParameterName,
                 implClassName,
                 LinkedHashMap::class.asClassName().parameterizedBy(domainTypeName, rangeTypeName),
                 mapletsParameterName,
@@ -427,7 +430,6 @@ private fun TypeSpec.Builder.addMappingType(
             )
         }.build()
     )
-    // TDOO - check for duplicate domains
     addFunction(
         FunSpec.builder("is_$interfaceName").apply {
             if (interfaceTypeArguments.isNotEmpty()) {
@@ -437,13 +439,7 @@ private fun TypeSpec.Builder.addMappingType(
                 mapletsParameterName, tupleType, KModifier.VARARG
             )
             returns(Boolean::class)
-            addStatement(
-                "return %N(%T().apply·{ %N.forEach·{ put(it._1, it._2) } }, false).%N()",
-                implClassName,
-                LinkedHashMap::class.asClassName().parameterizedBy(domainTypeName, rangeTypeName),
-                mapletsParameterName,
-                validityFunctionName
-            )
+            addStatement("return is_$interfaceName(%N.toList())", mapletsParameterName)
         }.build()
     )
 }

@@ -46,8 +46,41 @@ interface CaselessStringRecord {
     val a: CaselessString
 }
 
-// TODO - implement for sets + add meaningful example?
-// TODO - implement for mapping + add meaningful example?
+// Each kind of collection with each way to customise equality
+
+@ComparableTypeLimit
+@Module
+interface LimitedSet : Set<Int>
+
+@ComparableTypeLimit
+@Module
+interface LimitedSequence : Sequence<Int>
+
+@ComparableTypeLimit
+@Module
+interface LimitedRelation : Relation<Int, Int>
+
+@ComparableTypeLimit
+@Module
+interface LimitedMapping : Mapping<Int, Int>
+
+@Module
+interface ParitySet : Set<Int> {
+    @ComparableProperty
+    val parities get() = set(this) { it % 2 }
+}
+
+@Module
+interface ParityRelation : Relation<Int, Int> {
+    @ComparableProperty
+    val parities get() = set(this) { mk_(it._1 % 2, it._2 % 2) }
+}
+
+@Module
+interface DomainMapping : Mapping<Int, Int> {
+    @ComparableProperty
+    val domain get() = dom
+}
 
 @Module
 interface Time {

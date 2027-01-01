@@ -192,6 +192,20 @@ fun FileSpec.Builder.addNAryTupleInternal(nary: Int) {
                 "(${(1..nary).joinToString(", ") { "$it=\${$PrettyOrDefaultFunctionName(_$it)}" }})"
             )
         }.build())
+        // A record is a tuple, so a tuple equals a record with the same fields unless the type of the record limits what it
+        // is comparable with. The hashCode of the data class is the same as that of such a record.
+        addFunction(FunSpec.builder("equals").apply {
+            addModifiers(KModifier.OVERRIDE)
+            addParameter("other", Any::class.asTypeName().copy(nullable = true))
+            returns(Boolean::class)
+            addStatement("if (this === other) return true")
+            addStatement(
+                "if (other !is %T) return false",
+                ClassName(InternalPackageName, internalInterfaceName).parameterizedBy((1..nary + 1).map { STAR })
+            )
+            addStatement("if (!other.$comparableWithPropertyName.java.isInstance(this)) return false")
+            addStatement("return ${(1..nary).joinToString("·&& ") { "_$it == other._$it" }}")
+        }.build())
         addFunction(FunSpec.builder("toString").apply {
             addModifiers(KModifier.OVERRIDE)
             returns(String::class)

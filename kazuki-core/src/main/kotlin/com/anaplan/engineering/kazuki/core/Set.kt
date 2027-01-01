@@ -6,6 +6,8 @@ import kotlinx.collections.immutable.mutate
 import kotlinx.collections.immutable.persistentMapOf
 import kotlin.collections.filterNotNull
 import kotlin.collections.filter as kotlinFilter
+import kotlin.collections.sorted as kotlinSorted
+import kotlin.collections.sortedWith as kotlinSortedWith
 
 interface Set1<out T> : Set<T> {
 
@@ -61,6 +63,10 @@ fun <T, S : Set<T>> S.filter(fn: (T) -> Boolean): S =
         kSet.elements.let { e -> if (e is PersistentSet<T>) e.removeAll { !fn(it) } else e.filterToKSetState(fn) }
     }
 
+/*
+ * A mapping is a set of maplets, so when this set is a mapping T is a Tuple2 and fn is a condition on maplets. The compiler
+ * cannot infer that from the check that this is a _KMapping, so fn is cast to say so.
+ */
 @Suppress("UNCHECKED_CAST")
 private fun <T, S : Set<T>> S.filterMapping(fn: (T) -> Boolean): S? =
     if (this is _KMapping<*, *, *>) {
@@ -100,7 +106,7 @@ fun <T> Set1<T>.fold1(fn: (T, T) -> T): T = toList().let { list ->
 
 infix fun <T> Set<T>.subset(other: Set<T>) = other.containsAll(this)
 
-infix fun <T> Set<T>.psubset(other: Set<T>) = other != this && other.containsAll(this)
+infix fun <T> Set<T>.psubset(other: Set<T>) = card < other.card && other.containsAll(this)
 
 infix fun <T, U> Iterable<T>.x(other: Iterable<U>) = as_Set(flatMap { t -> other.map { u -> mk_(t, u) } })
 
@@ -119,6 +125,19 @@ fun <T> Set<T>.single(): T {
     }
     return first()
 }
+
+/*
+ * The elements of the set as a sequence in ascending order, each appearing once.
+ *
+ * Elements that comparator considers equal are all kept, in the order the set gives them.
+ */
+fun <T : Comparable<T>> Set<T>.sorted(): Sequence<T> = as_Seq(kotlinSorted())
+
+fun <T : Comparable<T>> Set1<T>.sorted(): Sequence1<T> = as_Seq1(kotlinSorted())
+
+fun <T> Set<T>.sortedWith(comparator: Comparator<in T>): Sequence<T> = as_Seq(kotlinSortedWith(comparator))
+
+fun <T> Set1<T>.sortedWith(comparator: Comparator<in T>): Sequence1<T> = as_Seq1(kotlinSortedWith(comparator))
 
 fun <T> dunion(sets: Set<Set<T>>) = as_Set(sets.flatten())
 
@@ -169,5 +188,5 @@ fun <T> cartesianProduct(iterables: Sequence<Iterable<T>>): Set<Sequence<T>> {
             )
         }
 
-    return as_Set(combineNext(iterables.first().map { listOf(it) }, iterables.drop(1uL).toList()).map { as_Seq(it) })
+    return as_Set(combineNext(iterables.first().map { listOf(it) }, iterables.toList().drop(1)).map { as_Seq(it) })
 }

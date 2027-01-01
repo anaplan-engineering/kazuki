@@ -3,6 +3,7 @@ package com.anaplan.engineering.kazuki.core
 import com.anaplan.engineering.kazuki.core.internal.__KSequence
 import com.anaplan.engineering.kazuki.core.internal.__KSequence1
 import com.anaplan.engineering.kazuki.core.internal.transformSequence
+import java.util.Collections
 import kotlin.collections.count as kotlinCount
 import kotlin.collections.filter as kotlinFilter
 
@@ -104,7 +105,8 @@ fun <T, S : Sequence<T>> S.subsequence(i: integer, j: integer) = transformSequen
 }
 
 /*
- * The sequence modification s ++ m, as VDM writes it: the element at each index in the domain of m is replaced by
+ * The sequence modification s * m, which VDM writes s ++ m, named times so that it is the * operator, as the override of
+ * a mapping is. The element at each index in the domain of m is replaced by
  * the value m maps it to. Every index in m must be an index of the sequence.
  */
 infix operator fun <T, S : Sequence<T>> S.times(m: Mapping<nat1, T>) =
@@ -156,15 +158,21 @@ fun <T, S : Sequence<T>> S.replace(from: T, to: T) = transformSequence {
     it.elements.map { if (it == from) to else it }
 }
 
-fun <T> Sequence<T>.indexOf(s: Sequence<T>) =
-    if (!(s subseq this)) {
+/*
+ * indexOf and subseq compare elements rather than using drop and take, which keep the type of the sequence: whether one
+ * sequence is contained in another does not depend on whether the parts of the other satisfy its invariant.
+ */
+fun <T> Sequence<T>.indexOf(s: Sequence<T>): nat1 {
+    val offset = offsetOf(s)
+    if (offset < 0) {
         throw PreconditionFailure("Sequence $s is not contained in $this")
-    } else {
-        (1uL..len).find { i -> s == drop(i - 1u).take(s.len) }!!
     }
+    return (offset + 1).toNat1()
+}
 
-infix fun <T> Sequence<T>.subseq(other: Sequence<T>) =
-    this == other || (1uL..other.len).any { i -> this == other.drop(i - 1u).take(len) }
+infix fun <T> Sequence<T>.subseq(other: Sequence<T>) = other.offsetOf(this) >= 0
+
+private fun <T> Sequence<T>.offsetOf(s: Sequence<T>) = Collections.indexOfSubList(toList(), s.toList())
 
 infix fun <T, S : Sequence<T>> S.domRestrictTo(s: Set<nat1>) = transformSequence {
     it.elements.filterIndexed { i, _ -> (i + 1).toNat1() in s }
@@ -231,7 +239,7 @@ fun <T> Sequence<T>.lastOrNull(): T? {
     return this[len]
 }
 
-fun <T> Sequence1<T>.fold1(fn: (T, T) -> T): T = drop(1uL).fold(first(), fn)
+fun <T> Sequence1<T>.fold1(fn: (T, T) -> T): T = reduce(fn)
 
 fun <T> Sequence<T>.head() = first()
 
@@ -239,9 +247,13 @@ fun <T> Sequence<T>.count(predicate: (T) -> Boolean): nat = kotlinCount(predicat
 
 fun <T> Sequence<T>.count(): nat = kotlinCount().toNat()
 
-fun <T> Sequence<T>.tail() = drop(1uL)
+/*
+ * The tail of a sequence keeps its type, except that the tail of a Sequence1 with one element is the empty sequence. That
+ * holds whether or not the sequence is statically known to be a Sequence1.
+ */
+fun <T> Sequence<T>.tail(): Sequence<T> = if (this is Sequence1<*> && len == 1uL) mk_Seq() else drop(1uL)
 
-fun <T> Sequence1<T>.tail(): Sequence<T> = if (len > 1uL) drop(1uL) else mk_Seq()
+fun <T> Sequence1<T>.tail(): Sequence<T> = (this as Sequence<T>).tail()
 
 /*
  * The distributed concatenation of a sequence of sequences, as VDM's conc. Unlike dcat of a Sequence1, it allows
@@ -254,7 +266,7 @@ fun <T, S : Sequence<T>> dcat(seqs: Sequence1<S>) =
         seqs.first()
     } else {
         seqs.first().transformSequence { init ->
-            seqs.drop(1uL).fold(init.elements) { acc, seq -> acc + seq }
+            seqs.toList().drop(1).fold(init.elements) { acc, seq -> acc + seq }
         }
     }
 

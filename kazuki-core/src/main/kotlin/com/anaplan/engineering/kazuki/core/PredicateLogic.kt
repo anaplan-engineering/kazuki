@@ -10,7 +10,10 @@ fun <T1, T2> forall(i1: Iterable<T1>, i2: Collection<T2>, condition: (T1, T2) ->
 fun <T> `∀`(i1: Iterable<T>, condition: (T) -> Boolean) = forall(i1, condition)
 
 fun <T> iota(i1: Iterable<T>, condition: (T) -> Boolean) =
-    i1.singleOrNull(condition) ?: throw IotaDoesNotSelectResult()
+    i1.filter(condition).let { selected ->
+        // null may be the element selected, so the number of elements decides whether there is a result
+        if (selected.size == 1) selected[0] else throw IotaDoesNotSelectResult()
+    }
 
 class IotaDoesNotSelectResult : SpecificationError()
 

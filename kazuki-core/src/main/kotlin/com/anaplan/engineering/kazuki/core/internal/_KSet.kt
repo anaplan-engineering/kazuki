@@ -13,6 +13,14 @@ interface _KSet<T, S : Set<T>> : Set<T>, _KazukiObject {
 
 }
 
+/*
+ * Whether other may be equal to this set. A set type with a comparable type limit or a comparable property is only equal
+ * to sets of that type. The generated equals checks this for both operands, so equals of a raw set must check it for the
+ * other operand, or equality would depend on which comes first. A set from outside Kazuki has no such limit.
+ */
+internal fun _KSet<*, *>.isComparableWith(other: Set<*>) =
+    other !is _KSet<*, *> || other.comparableWith.java.isInstance(this)
+
 // TODO - generate impls
 internal class __KSet<T> private constructor(override val elements: PersistentSet<T>, unit: Unit) :
     Set<T> by elements, _KSet<T, Set<T>> {
@@ -31,7 +39,7 @@ internal class __KSet<T> private constructor(override val elements: PersistentSe
 
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
-        if (other !is Set<*>) return false
+        if (other !is Set<*> || !isComparableWith(other)) return false
         return elements == other
     }
 
@@ -67,7 +75,7 @@ internal class __KSet1<T> private constructor(override val elements: PersistentS
     protected fun isValid(): Boolean = atLeastOneElement()
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
-        if (other !is Set<*>) return false
+        if (other !is Set<*> || !isComparableWith(other)) return false
         return elements == other
     }
 

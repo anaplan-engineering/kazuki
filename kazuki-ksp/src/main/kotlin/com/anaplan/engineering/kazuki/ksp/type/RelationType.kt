@@ -5,6 +5,7 @@ import com.anaplan.engineering.kazuki.core.Relation
 import com.anaplan.engineering.kazuki.core.Set1
 import com.anaplan.engineering.kazuki.core.Tuple2
 import com.anaplan.engineering.kazuki.core.internal._KRelation
+import com.anaplan.engineering.kazuki.core.internal._KSet
 import com.anaplan.engineering.kazuki.core.internal._KazukiObject
 import com.anaplan.engineering.kazuki.ksp.*
 import com.anaplan.engineering.kazuki.ksp.type.property.PropertyProcessor
@@ -116,7 +117,7 @@ private fun TypeSpec.Builder.addRelationType(
             PropertySpec.builder("size", Int::class.asTypeName()).addModifiers(KModifier.OVERRIDE)
                 .delegate("$elementsPropertyName::size").build()
         )
-        val comparableWith = addComparableWith(interfaceClassDcl, Relation::class.asClassName(), typeGenerationContext)
+        val comparableWith = addComparableWith(interfaceClassDcl, Set::class.asClassName(), typeGenerationContext)
         addFunctionProviders(properties.functionProviders, true, typeGenerationContext)
 
         val hashPropertyName = "hash"
@@ -204,7 +205,7 @@ private fun TypeSpec.Builder.addRelationType(
                     beginControlFlow(
                         "if (%N !is %T)",
                         equalsParameterName,
-                        _KRelation::class.asClassName().parameterizedBy(STAR, STAR, STAR)
+                        _KSet::class.asClassName().parameterizedBy(STAR, STAR)
                     )
                     addStatement("return false")
                     endControlFlow()

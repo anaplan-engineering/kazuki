@@ -11,7 +11,14 @@ of types, values and functions.
 
 An author should note the difference between the language of conditions and the language of commands (see [The language of commands](#the-language-of-commands)). The language of conditions is used for specification and the language of commands is used for animation.
 
+Animation is running a specification on particular values, to see that it behaves as intended. Its preconditions,
+postconditions and invariants are checked as it runs. It tests the specification on those values, and does not prove it.
+
+A command is not a VDM statement. It is an expression that gives the result of a function, and changes no state.
+
 The language of commands is a superset of the language of conditions and includes constructs like `transform` and `conditionalTransform` which should be reserved for commands.
+That is a convention: `transform` on a record is VDM's `mu`, an expression that makes a new value and leaves the original
+as it was.
 
 Furthermore, one might choose to use 'native' Kotlin in the language of commands, but this should be avoided in conditions.
 
@@ -28,7 +35,7 @@ Furthermore, one might choose to use 'native' Kotlin in the language of commands
 | `a or b`  | `a \|\| b`, `a or { b }`   | Disjunction   | Both forms skip `b` when `a` is true, as VDM does.          |
 | `a => b`  | `a implies b`              | Implication   | `b` is always evaluated.                                    |
 | `a => b`  | `a implies { b }`          | Implication   | `b` is evaluated only when `a` is true, as VDM does.        |
-| `a <=> b` | `a iff b`                  | Biimplication |                                                             |
+| `a <=> b` | `a iff b`                  | Biimplication (equivalence) |                                               |
 | `a = b`   | `a == b`                   | Equality      |                                                             |
 | `a <> b`  | `a != b`                   | Inequality    |                                                             |
 
@@ -45,6 +52,9 @@ Infix `and` and `or` without braces differ from VDM: see [Appendix: unresolved d
 | `real` | -         | `Double`    | Kotlin's `Double`, with its rounding.                       |
 
 Literals of `nat` and `nat1` take the unsigned suffix: `5u`, `5uL`.
+
+An invariant can be put on `Double`, as on `nat` and `integer`, with `@PrimitiveInvariant` (see
+[Invariants](#invariants)).
 
 There are no implicit conversions between the numeric types. Convert explicitly with `toNat()`, `toNat1()` and
 `toInteger()`. Each has a precondition that the value is in range.
@@ -70,6 +80,9 @@ There are no implicit conversions between the numeric types. Convert explicitly 
 Kotlin's integer division truncates towards zero and `%` takes the sign of the dividend, so they match VDM's `div` and
 `rem`. `mod` takes the sign of the divisor, as VDM's `mod` does: `-14 % 3` is `-2` and `(-14).mod(3)` is `1`.
 
+VDM leaves division by zero undefined. On `integer` and `nat` it throws Kotlin's `ArithmeticException`, not a
+`PreconditionFailure`. On `Double` it is not refused: the result is an infinity or `NaN`.
+
 ### Characters
 
 `char` is Kotlin's `Char`, with `==` and `!=`.
@@ -84,6 +97,11 @@ A quote type, or a union of quote types such as `<Red> | <Amber> | <Green>`, is 
 ```kotlin
 enum class Light { Red, Amber, Green }
 ```
+
+This is narrower than VDM. There each quote is a type of its own, so `<Red>` can belong to several unions and be joined
+with any other type, as in `<Red> | bool`. An enum value belongs to its enum alone: `Light.Red` is not equal to the `Red`
+of another enum. For a union of a quote with other types, use a sealed interface (see
+[Union and optional types](#union-and-optional-types)).
 
 Quote values are compared with `==` and `!=`. `asSet<Light>()` and `asSequence<Light>()` give all the values of an
 enum, as a set and as a sequence in declaration order.
@@ -126,6 +144,9 @@ interface SetType : Set<E> {
 | `{f(x) \| x in set s & P(x)}`     | `set(s, filter = { P(it) }) { f(it) }`     |
 | `{f(x, y) \| x in set s, y in set t & P(x, y)}` | `set(s, t, filter = { x, y -> P(x, y) }) { x, y -> f(x, y) }` |
 
+Each binding is a parameter of the lambda, so two bindings in a comprehension cannot have the same name, as they can in
+VDM: Kotlin does not compile it. For `x, y in set s`, give `s` twice: `set(s, s) { x, y -> ... }`.
+
 Set comprehension takes up to three bindings. `as_Set`, `as_Set1` and `as_SetType` make a set from any collection or
 array. There is no `set1` comprehension; use `as_Set1(set(...))`.
 
@@ -152,9 +173,11 @@ Given set type `S` with elements typed `E`
 | `dinter ss`         | `dinter(ss)`               | Distributed intersection | `(Set<Set<E>>) -> Set<E>`  |
 | `power s1`          | `power(s1)`                | Finite power set         | `(Set<E>) -> Set<Set<E>>`  |
 | `iota e in set s1 & true` | `s1.single()`        | Unique choice            | `(S) -> E`                 |
+| `iota e in set s1 & fn(e)` | `iota(s1) { fn(it) }` | Unique choice by condition | `(Set<E>, (E) -> bool) -> E` |
 | `{e \| e in set s1 & fn(e)}` | `s1.filter(fn)`   | Filter                   | `(S, (E) -> bool) -> S`    |
 | `{fn(e) \| e in set s1}` | `s1.transform(fn)`    | Transform                | `(S, (E) -> E) -> S`       |
 | -                   | `s1 x s2`                  | Cartesian product        | `(Set<E>, Set<F>) -> Set<Tuple2<E, F>>` |
+| -                   | `s1.sorted()`, `s1.sortedWith(comparator)` | Sort     | `(Set<E>) -> Sequence<E>`; `Sequence1<E>` for a `Set1` |
 
 Operators whose result type is `S` keep the type of the left operand, so the result of `s1 union s2` on a `SetType` is
 a `SetType`, and its invariants must hold. `dinter` of the empty set is refused, as VDM leaves it undefined.
@@ -167,6 +190,9 @@ a `SetType`, and its invariants must hold. `dinter` of the empty set is refused,
 |--------------|-----------------|
 | `seq of A`   | `Sequence<A>`   |
 | `seq1 of A`  | `Sequence1<A>`  |
+
+This is Kazuki's `Sequence`, a finite indexed collection. It is not Kotlin's `kotlin.sequences.Sequence`, which is
+evaluated lazily and which Kotlin imports by default, so import `com.anaplan.engineering.kazuki.core.*`.
 
 A sequence type with its own name:
 
@@ -190,7 +216,10 @@ interface SequenceType : Sequence<E> {
 | `[f(x) \| x in set s & P(x)]`     | `seq(s, filter = { P(it) }) { f(it) }`     |
 | `[f(x) \| x in seq l]`            | `seq(l) { f(it) }`                         |
 
-The order of a sequence comprehension over a set differs from VDM: see [Appendix: unresolved differences from VDM](#appendix-unresolved-differences-from-vdm).
+A sequence comprehension over a set takes the elements in ascending order, as VDM does, so `seq(s) { it }` is `s.sorted()`.
+VDM allows only sets of ordered values there. Kazuki allows any set, and takes elements that are not `Comparable` with each
+other in the order the set gives them. To use another order, bind over `s.sortedWith(comparator)`.
+
 `as_Seq`, `as_Seq1` and `as_SequenceType` make a sequence from any collection or array.
 
 #### Operators
@@ -202,7 +231,7 @@ Given sequence type `S` with elements typed `E`. Indices start at 1, as in VDM.
 | `e in set elems l`     | `e in l`                     | Membership                | `(E, S) -> bool`            |
 | `e not in set elems l` | `e !in l`                    | Not membership            | `(E, S) -> bool`            |
 | `hd l`                 | `l.head()`, `l.first()`      | Head                      | `(S) -> E`                  |
-| `tl l`                 | `l.tail()`                   | Tail                      | `(S) -> S`; `Sequence<E>` for a `Sequence1` |
+| `tl l`                 | `l.tail()`                   | Tail                      | `(S) -> Sequence<E>`        |
 | `len l`                | `l.len`                      | Length                    | `(S) -> nat`                |
 | `elems l`              | `l.elems`                    | Elements                  | `(S) -> Set<E>`             |
 | `inds l`               | `l.inds`                     | Indices                   | `(S) -> Set<nat1>`          |
@@ -361,7 +390,8 @@ A `@Module` on an `object` groups several types, each declared inside it, into o
 | `A -> B -> C`   | `(A) -> (B) -> C`       |
 | `() -> A`       | `() -> A`               |
 
-Kazuki does not distinguish total from partial functions.
+Kazuki does not distinguish total from partial functions. In VDM the two differ only in that `+>` adds a proof obligation
+that the function is total, and Kazuki generates no proof obligations.
 
 | VDM-SL         | Kazuki            | Name                 |
 |----------------|-------------------|----------------------|
@@ -394,6 +424,9 @@ Invariants are checked whenever a value is made: by `mk_T`, `as_T`, `transform` 
 type. A value that breaks one is refused with an `InvariantFailure`. A type that extends another inherits its
 invariants.
 
+Clauses are checked in the order they are declared, inherited ones first, so a clause may assume that those before it
+hold. The failure names each clause that does not hold.
+
 An invariant on a basic type, such as `Small = nat inv n == n < 10`, is a top-level function annotated with
 `@PrimitiveInvariant`. It generates a type alias with the given name:
 
@@ -418,6 +451,9 @@ interface CaselessString : Sequence<Char> {
 
 }
 ```
+
+The property decides only equality, not order. As it is compared with `==`, the equality it gives is always an equivalence
+relation, which VDM leaves the author of an `eq` clause to ensure.
 
 `@ComparableTypeLimit` marks the most general type whose values can be equal to values of its subtypes.
 
@@ -476,6 +512,9 @@ Implicit functions, given only by pre and post conditions, are not supported: a 
 
 A polymorphic function such as `f[@T]: seq of @T -> @T` uses Kotlin generics. As `function` makes a value, generic
 functions are usually declared in a generic class, or as a generic Kotlin `fun`.
+
+Types can be generic too, which they cannot be in VDM-SL: a `@Module` may have type parameters, as `GroupRecord<T>` does
+under [Invariants](#invariants).
 
 ### Higher order functions
 
@@ -672,9 +711,6 @@ as a deliberate difference.
 * **TODO: `nat1` is not distinguished from `nat`.** Both are `ULong`, and that a `nat1` is at least 1 is never checked.
 * **TODO: subtraction on `nat`.** In VDM, `nat` subtraction yields an `int`. In Kazuki it wraps round, so `2u - 3u` is
   a very large `nat`. Until this is resolved, convert to `integer` before a subtraction that may go below zero.
-* **TODO: order of a sequence comprehension over a set.** VDM orders the result by the numeric order of the set's
-  elements. Kazuki takes them in the order the set gives them. Until this is resolved, sort the set first, or bind over
-  a sequence, when the order matters.
 * **TODO: order of the restriction operands.** Kazuki's restrictions take the map first: `m drt s` and `m dsub s` are
   VDM's `s <: m` and `s <-: m`.
 * **TODO: when primitive invariants are checked.** An invariant given by `@PrimitiveInvariant` is checked only when a

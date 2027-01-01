@@ -79,7 +79,7 @@ internal class __KSequence<T>(override val elements: List<T>) : Sequence<T>, _KS
 
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
-        if (other !is _KSequence<*, *>) return false
+        if (other !is _KSequence<*, *> || !other.comparableWith.java.isInstance(this)) return false
         return elements == other.elements
     }
 
@@ -141,7 +141,7 @@ internal class __KSequence1<T>(override val elements: List<T>) : Sequence1<T>, _
 
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
-        if (other !is _KSequence<*, *>) return false
+        if (other !is _KSequence<*, *> || !other.comparableWith.java.isInstance(this)) return false
         return elements == other.elements
     }
 
