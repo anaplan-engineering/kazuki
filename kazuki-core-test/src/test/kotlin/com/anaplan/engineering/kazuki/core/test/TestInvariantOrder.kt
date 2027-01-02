@@ -4,9 +4,12 @@ import com.anaplan.engineering.kazuki.core.*
 import com.anaplan.engineering.kazuki.core.test.OrderedInvariantsExtension_Module.conditionalTransform
 import com.anaplan.engineering.kazuki.core.test.OrderedInvariantsExtension_Module.mk_OrderedInvariantsExtension
 import com.anaplan.engineering.kazuki.core.test.OrderedInvariantsLocalExtension_Module.mk_OrderedInvariantsLocalExtension
+import com.anaplan.engineering.kazuki.core.test.OrderedInvariantsUndefined_Module.mk_OrderedInvariantsUndefined
 import org.junit.Before
 import kotlin.test.Test
+import kotlin.test.assertContains
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 
 /*
  * OrderedInvariantsBase is in the main source set, so this module sees it as a compiled class file.
@@ -37,6 +40,14 @@ interface OrderedInvariantsLocalExtension : OrderedInvariantsLocalBase {
     fun lastValueLargest(): Boolean = InvariantOrder.recording(::lastValueLargest.name) { values.last() == values.max() }
 }
 
+@Module
+interface OrderedInvariantsUndefined {
+    val values: Sequence<Int>
+
+    @Invariant
+    fun firstValuePositive() = values.first() > 0
+}
+
 class TestInvariantOrder {
 
     private val declarationOrder = listOf("valuesNotEmpty", "firstValuePositive", "lastValueLargest")
@@ -54,6 +65,27 @@ class TestInvariantOrder {
     fun inheritedFromSourceModuleCheckedFirstInDeclarationOrder() {
         mk_OrderedInvariantsLocalExtension(mk_Seq(1, 2, 3))
         assertEquals(declarationOrder, InvariantOrder.evaluated)
+    }
+
+    /*
+     * A constructor reports every clause that fails, but one that is not defined because an earlier clause failed must not
+     * hide that failure.
+     */
+    @Test
+    fun failureOfAnEarlierClauseIsReportedWhenLaterOnesAreUndefined() {
+        val failure = assertFailsWith<InvariantFailure> { mk_OrderedInvariantsExtension(mk_Seq()) }
+        assertContains(failure.message!!, "valuesNotEmpty")
+    }
+
+    @Test
+    fun everyFailedClauseIsReported() {
+        val failure = assertFailsWith<InvariantFailure> { mk_OrderedInvariantsExtension(mk_Seq(-1, -2)) }
+        assertContains(failure.message!!, "firstValuePositive and lastValueLargest")
+    }
+
+    @Test
+    fun clauseThatThrowsWhenEarlierOnesHoldIsNotHidden() {
+        assertFailsWith<PreconditionFailure> { mk_OrderedInvariantsUndefined(mk_Seq()) }
     }
 
     /*

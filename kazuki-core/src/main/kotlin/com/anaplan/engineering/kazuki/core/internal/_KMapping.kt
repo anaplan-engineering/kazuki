@@ -37,10 +37,10 @@ interface _KMapping<D, R, M : Mapping<D, R>> : Mapping<D, R>, _KRelation<D, R, M
  * with the same maplets directly, and equals then reports them unequal. So when the maps are not equal by equals, which
  * is still right whenever it says they are, each key of one is looked up in the other.
  *
- * A relation that is not a mapping has no base map, so it is still compared by its maplets. A mapping hashes its
+ * A set or relation that is not a mapping has no base map, so it is still compared by its maplets. A mapping hashes its
  * maplets, as a relation and a generated mapping type do, so that mappings equal here also have equal hash codes.
  */
-fun _KMapping<*, *, *>.equalMaplets(other: Relation<*, *>) =
+fun _KMapping<*, *, *>.equalMaplets(other: Set<*>) =
     if (other is _KMapping<*, *, *>) sameEntries(baseMap, other.baseMap) else elements == other
 
 private fun sameEntries(a: Map<*, *>, b: Map<*, *>) =
@@ -126,7 +126,7 @@ internal class __KMapping<D, R> private constructor(override val baseMap: Persis
 
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
-        if (other !is Relation<*, *>) return false
+        if (other !is Set<*> || !isComparableWith(other)) return false
         return equalMaplets(other)
     }
 
@@ -189,7 +189,7 @@ internal class __KInjectiveMapping<D, R> private constructor(
 
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
-        if (other !is Relation<*, *>) return false
+        if (other !is Set<*> || !isComparableWith(other)) return false
         return equalMaplets(other)
     }
 
@@ -256,7 +256,7 @@ internal class __KInjectiveMapping1<D, R> private constructor(
 
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
-        if (other !is Relation<*, *>) return false
+        if (other !is Set<*> || !isComparableWith(other)) return false
         return equalMaplets(other)
     }
 
@@ -318,7 +318,7 @@ internal class __KMapping1<D, R> private constructor(override val baseMap: Persi
 
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
-        if (other !is Relation<*, *>) return false
+        if (other !is Set<*> || !isComparableWith(other)) return false
         return equalMaplets(other)
     }
 

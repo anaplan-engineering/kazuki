@@ -38,3 +38,11 @@ val addOneNE2: (NumberExample2) -> NumberExample2 = function(
 val addOneNE3: (NumberExample3) -> nat = function(
     command = { input -> (input + 1).toNat() }
 )
+
+@PrimitiveInvariant(name = "Probability", base = Double::class)
+fun probabilityInvariant(p: Double) = p in 0.0..1.0
+
+@Module
+interface WeightedCoin {
+    val heads: Probability
+}

@@ -90,7 +90,7 @@ internal fun TypeSpec.Builder.addInvariantFrom(
                 List::class.parameterizedBy(_InvariantClause::class)
             ).apply {
                 addModifiers(KModifier.PRIVATE)
-                lazy("$invariantClausesPropertyName.filter·{ !it.holds }")
+                lazy("%M($invariantClausesPropertyName)", MemberName("com.anaplan.engineering.kazuki.core.internal", "failedClauses"))
             }.build()
         )
         addInitializerBlock(CodeBlock.builder().apply {

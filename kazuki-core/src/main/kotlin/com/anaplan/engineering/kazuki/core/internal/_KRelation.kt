@@ -2,16 +2,11 @@ package com.anaplan.engineering.kazuki.core.internal
 
 import com.anaplan.engineering.kazuki.core.Relation
 import com.anaplan.engineering.kazuki.core.Tuple2
-import kotlin.reflect.KClass
 
-interface _KRelation<D, R, T : Relation<D, R>> : Relation<D, R>, _KazukiObject {
-    fun construct(elements: Set<Tuple2<D, R>>): T
-
-    val elements: Set<Tuple2<D, R>>
-
-    val comparableWith: KClass<*>
-
-}
+/*
+ * A relation is a set of maplets, so the set operators that keep the type of a set apply to every Kazuki relation.
+ */
+interface _KRelation<D, R, T : Relation<D, R>> : Relation<D, R>, _KSet<Tuple2<D, R>, T>
 
 //internal fun <D, R, T : Relation<D, R>> T.transformRelation(fn: (_KRelation<D, R, T>) -> Collection<Tuple2<D, R>>): T {
 //    val kRelation = this as? _KRelation<D, R, T> ?: throw PreconditionFailure("Relation was implemented outside Kazuki")
@@ -20,8 +15,7 @@ interface _KRelation<D, R, T : Relation<D, R>> : Relation<D, R>, _KazukiObject {
 //}
 
 internal class __KRelation<D, R>(override val elements: Set<Tuple2<D, R>>) :
-    _KRelation<D, R, __KRelation<D, R>>,
-    _KSet<Tuple2<D, R>, Relation<D, R>>,
+    _KRelation<D, R, Relation<D, R>>,
     Set<Tuple2<D, R>> by elements {
 
     init {
@@ -50,7 +44,7 @@ internal class __KRelation<D, R>(override val elements: Set<Tuple2<D, R>>) :
 
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
-        if (other !is Relation<*, *>) return false
+        if (other !is Set<*> || !isComparableWith(other)) return false
         return elements == other
     }
 
